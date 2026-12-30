@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="ru" data-view="chat">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#11151a">
+  <title>Volt · Локальный инференс</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#message">Перейти к вводу</a>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true"><i></i></div>
+      <div><h1>Volt<span>.</span></h1><p>LOCAL INFERENCE</p></div>
+    </div>
+    <div class="top-status" role="status" id="topStatus"><i class="led"></i><span id="stateLabel">Подключение</span></div>
+    <div class="engine-actions">
+      <button type="button" class="btn primary" id="startBtn" disabled><span aria-hidden="true">▶</span> Запустить</button>
+      <button type="button" class="btn danger" id="stopBtn" disabled><span aria-hidden="true">■</span> Остановить</button>
+      <button type="button" class="btn icon" id="restartBtn" title="Перезапустить движок" aria-label="Перезапустить движок" disabled>↻</button>
+    </div>
+  </header>
+  <nav class="tabs" aria-label="Разделы">
+    <button class="tab active" data-tab="chat" aria-controls="chatPanel" aria-pressed="true"><span aria-hidden="true">▤</span> Чат</button>
+    <button class="tab" data-tab="settings" aria-controls="settingsPanel" aria-pressed="false"><span aria-hidden="true">◈</span> Настройки <span class="tab-dot" id="settingsDot" hidden></span></button>
+    <button class="tab" data-tab="overview" aria-controls="overviewPanel" aria-pressed="false"><span aria-hidden="true">⌁</span> Метрики</button>
+  </nav>
+
+  <div class="workspace">
+    <aside class="settings panel" id="settingsPanel" aria-label="Настройки">
+      <div class="panel-top"><div><p class="eyebrow">01 / КОНФИГУРАЦИЯ</p><h2>Настройки</h2></div><span class="badge" id="settingsBadge">—</span></div>
+      <div class="panel-scroll">
+        <form id="settingsForm" autocomplete="off">
+          <fieldset>
+            <legend>Движок</legend>
+            <label for="model">Модель</label>
+            <select id="model" name="model" required></select>
+            <p class="model-path" id="modelPath">—</p>
+            <label for="profile">Режим инференса</label>
+            <select id="profile" name="profile" required></select>
+            <p class="hint" id="profileDescription"></p>
+          </fieldset>
+          <fieldset>
+            <legend>Контекст</legend>
+            <div class="context-grid" id="contextPresets" aria-label="Размер контекста"></div>
+            <label for="context">Размер, токенов</label>
+            <div class="inline-field"><input type="number" id="context" name="context" min="4096" max="16384" step="256" inputmode="numeric" required><span class="unit">tok</span></div>
+            <p class="hint" id="contextHint"></p>
+            <div class="notice warning" id="contextWarning" hidden></div>
+          </fieldset>
+          <fieldset>
+            <legend>Ответ</legend>
+            <div class="switch-row">
+              <div><label for="thinking">Рассуждения</label><p class="hint" id="thinkingHint">Зависит от режима</p></div>
+              <label class="switch"><input type="checkbox" id="thinking" name="thinking" aria-label="Рассуждения"><span></span></label>
+            </div>
+            <div class="field-pair">
+              <div><label for="reasoning_budget">Бюджет рассуждений</label><input id="reasoning_budget" name="reasoning_budget" type="number" min="16" max="256" step="1" inputmode="numeric"></div>
+              <div><label for="max_tokens">Лимит вывода (tok)</label><input id="max_tokens" name="max_tokens" type="number" min="16" max="3840" step="1" inputmode="numeric" required></div>
+            </div>
+            <p class="hint">Лимит одного этапа генерации. Незаконченный ответ можно продолжить вручную.</p>
+            <label for="timeout">Тайм-аут бездействия, секунд</label>
+            <input id="timeout" name="timeout" type="number" min="30" max="1800" step="1" inputmode="numeric" aria-describedby="timeoutHint" required>
+            <p class="hint" id="timeoutHint">Минимум 30 секунд</p>
+          </fieldset>
+          <fieldset>
+            <legend>Сэмплирование <span class="badge muted" id="samplingBadge">—</span></legend>
+            <p class="hint" id="samplingHint"></p>
+            <div class="field-pair">
+              <div><label for="temperature">Temperature</label><input id="temperature" name="temperature" type="number" min="0" max="2" step="0.05" inputmode="decimal"></div>
+              <div><label for="top_p">Top P</label><input id="top_p" name="top_p" type="number" min="0.01" max="1" step="0.01" inputmode="decimal"></div>
+              <div><label for="top_k">Top K</label><input id="top_k" name="top_k" type="number" min="0" max="100" step="1" inputmode="numeric"></div>
+              <div><label for="repeat_penalty">Repeat penalty</label><input id="repeat_penalty" name="repeat_penalty" type="number" min="0.8" max="1.5" step="0.01" inputmode="decimal"></div>
+            </div>
+            <label for="seed">Seed <span class="subtle">(-1 — случайный)</span></label>
+            <input id="seed" name="seed" type="number" min="-1" max="2147483647" step="1" inputmode="numeric">
+          </fieldset>
+          <fieldset>
+            <legend>Вычисления</legend>
+            <div class="field-pair">
+              <div><label for="threads">CPU · потоки</label><select id="threads" name="threads"></select></div>
+              <div><label for="draft">Draft</label><select id="draft" name="draft"></select></div>
+            </div>
+            <p class="hint" id="hardwareHint">Доступность зависит от режима и проверенных параметров.</p>
+            <div class="safety">
+              <span class="safety-symbol" aria-hidden="true">⛨</span>
+              <div><b>Защита включена</b><p>Старт после охлаждения до 72°C · стоп при 89°C или 19,8 ГБ RAM</p></div>
+            </div>
+          </fieldset>
+          <div class="notice danger" id="settingsError" role="alert" hidden></div>
+        </form>
+      </div>
+      <div class="settings-footer"><p id="saveState" aria-live="polite">Загрузка настроек…</p><div class="save-buttons"><button class="btn ghost" type="button" id="resetBtn">Отмена</button><button type="submit" class="btn primary" form="settingsForm" id="saveBtn" disabled>Сохранить</button></div></div>
+    </aside>
+
+    <main class="chat panel active" id="chatPanel">
+      <div class="chat-head">
+        <div><p class="eyebrow">02 / ДИАЛОГ</p><h2>Чат Volt</h2><p class="chat-sub" id="chatSubtitle">Volt · локальная панель управления</p></div>
+        <button class="btn ghost" id="newChatBtn" type="button" title="Очистить только этот чат"><span aria-hidden="true">＋</span> Новый чат</button>
+      </div>
+      <div class="notice warning inline-notice" id="restartNotice" hidden><span>Настройки сохранены. Для их применения нужен перезапуск.</span><button class="btn small" id="applyBtn" type="button">Применить</button></div>
+      <div class="notice danger inline-notice" id="chatError" role="alert" hidden><span id="chatErrorText"></span><button class="close" id="dismissError" aria-label="Закрыть сообщение">×</button></div>
+      <section id="messages" class="messages" aria-label="Сообщения" aria-live="polite" aria-relevant="additions">
+        <div class="empty" id="emptyChat">
+          <div class="empty-mark" aria-hidden="true"><i></i></div>
+          <p class="eyebrow">LOCAL / PRIVATE</p><h3>Всё вычисляется здесь.</h3>
+          <p>Запустите модель, чтобы начать диалог. История Volt хранится отдельно от других интерфейсов.</p>
+          <div class="quick-prompts">
+            <button type="button" data-prompt="Объясни, почему небо голубое, в трёх предложениях.">Объяснить явление</button>
+            <button type="button" data-prompt="Напиши простую функцию Python для сортировки списка чисел.">Написать код</button>
+            <button type="button" data-prompt="Реши: сколько будет 17 × 24?">Решить пример</button>
+          </div>
+        </div>
+      </section>
+      <div class="composer-wrap">
+        <div class="progress-row" id="progressRow" hidden><span id="progressLabel">Обработка входа…</span><progress id="promptProgress" max="1" aria-label="Обработка входных токенов"></progress></div>
+        <form class="composer" id="chatForm">
+          <label for="message" class="sr-only">Сообщение модели</label>
+          <textarea id="message" placeholder="Напишите сообщение…" rows="1" autocomplete="off" spellcheck="false"></textarea>
+          <button type="button" class="btn danger cancel" id="cancelBtn" hidden aria-label="Прервать генерацию"><span aria-hidden="true">■</span><span class="cancel-text">Отмена</span></button>
+          <button type="submit" class="send-btn" id="sendBtn" title="Отправить" aria-label="Отправить" disabled><span aria-hidden="true">↑</span></button>
+        </form>
+        <div class="composer-foot"><span id="composerStatus">Движок не запущен</span><span>Shift+Enter · новая строка</span></div>
+      </div>
+    </main>
+
+    <aside class="overview panel" id="overviewPanel" aria-label="Метрики и состояние">
+      <div class="panel-top"><div><p class="eyebrow">03 / ТЕЛЕМЕТРИЯ</p><h2>Состояние</h2></div><span id="telemetryBadge" class="badge">—</span></div>
+      <div class="panel-scroll">
+        <div class="speed-card">
+          <p class="eyebrow">LAST DECODE / PREFILL</p>
+          <div class="speed-number"><b id="decodeRate">—</b><span>tok/s</span></div>
+          <div class="speed-foot"><span>Prefill <b id="prefillRate">—</b></span><span id="metricStage">Нет измерений</span></div>
+        </div>
+        <section class="metric-group" aria-labelledby="usageHeading">
+          <h3 id="usageHeading">Последний ответ</h3>
+          <div class="metric-grid">
+            <div><span>Вход</span><b id="inputTokens">—</b></div>
+            <div><span>Выход</span><b id="outputTokens">—</b></div>
+            <div><span>Prefill</span><b id="prefillTime">—</b></div>
+            <div><span>Decode</span><b id="decodeTime">—</b></div>
+            <div><span>Cache</span><b id="cachedTokens">—</b></div>
+            <div><span>Завершение</span><b id="finishReason">—</b></div>
+          </div>
+          <div class="bar-label"><span>Контекст ответа</span><b id="contextUsage">—</b></div>
+          <div class="bar" id="contextBar" role="progressbar" aria-label="Использование контекста"><i></i></div>
+        </section>
+        <section class="metric-group" aria-labelledby="systemHeading">
+          <h3 id="systemHeading">Оборудование</h3>
+          <div class="metric-line"><span>CPU</span><b id="cpuTemp">—</b></div>
+          <div class="bar" id="cpuBar" role="progressbar" aria-label="Температура CPU"><i></i></div>
+          <div class="metric-line"><span>GPU</span><b id="gpuTemp">—</b></div>
+          <div class="bar" id="gpuBar" role="progressbar" aria-label="Температура GPU"><i></i></div>
+          <div class="bar-label"><span>RAM системы</span><b id="ramUsage">—</b></div>
+          <div class="bar" id="ramBar" role="progressbar" aria-label="Использование оперативной памяти"><i></i></div>
+          <div class="metric-line subtle"><span>RSS движка</span><b id="rssUsage">—</b></div>
+          <div class="bar-label"><span>VRAM</span><b id="vramUsage">—</b></div>
+          <div class="bar" id="vramBar" role="progressbar" aria-label="Использование видеопамяти"><i></i></div>
+          <div class="metric-line subtle"><span>Свободно VRAM</span><b id="vramFree">—</b></div>
+        </section>
+        <section class="metric-group" aria-labelledby="engineHeading">
+          <h3 id="engineHeading">Фактический движок</h3>
+          <dl id="backendDetails" class="details">
+            <dt>Backend</dt><dd id="backendName">—</dd>
+            <dt>Режим</dt><dd id="backendProfile">—</dd>
+            <dt>Арифметика</dt><dd id="backendArithmetic">—</dd>
+            <dt>Контекст</dt><dd id="backendContext">—</dd>
+            <dt>Физ. пакет</dt><dd id="backendBatch">—</dd>
+            <dt>MoE cache</dt><dd id="backendCache">—</dd>
+            <dt>Потоки</dt><dd id="backendThreads">—</dd>
+            <dt>KV</dt><dd id="backendKV">—</dd>
+            <dt>Рассуждения</dt><dd id="backendThinking">—</dd>
+          </dl>
+          <p class="backend-path" id="backendModel"></p>
+          <p class="backend-note">Volt управляет локальным нативным backend. Модель и вычислительный runtime переиспользуются; метрики берутся из реальных таймингов и датчиков.</p>
+        </section>
+      </div>
+    </aside>
+  </div>
+  <div class="toast-wrap" aria-live="polite"><div class="toast" id="toast" hidden></div></div>
+</body>
+</html>

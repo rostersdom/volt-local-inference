@@ -1,0 +1,13 @@
+#!/bin/sh
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+# No automatic downloads, installation, model loading or changes to the old app.
+PY=${VOLT_PYTHON:-}
+if [ -z "$PY" ]; then
+ if [ -x "$ROOT/.venv/bin/python" ]; then PY="$ROOT/.venv/bin/python"; else PY=python3; fi
+fi
+if ! "$PY" -B -c 'import sys,aiohttp; assert sys.version_info >= (3,11)' >/dev/null 2>&1; then
+ printf '%s\n' 'Volt needs Python 3.11+ and aiohttp. Supply an existing local Python environment via VOLT_PYTHON.' >&2
+ exit 2
+fi
+exec "$PY" -B "$ROOT/volt.py" "$@"

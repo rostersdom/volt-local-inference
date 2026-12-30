@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "backend_dir": "/absolute/path/to/compatible-llama-runtime",
+  "cuda_lib_dir": "/absolute/path/to/required-cuda-libraries",
+  "model_path": "/absolute/path/to/verified-target.gguf",
+  "assistant_path": "/absolute/path/to/verified-mtp-assistant.gguf",
+  "native_modules": {}
+}
