@@ -1,10 +1,12 @@
-# Volt — Local Inference
+# Volt — Local LLM Inference for Gemma 4 (GGUF)
 
-**Volt 0.1.0 — MIT-licensed source-only controller.** External model weights, runtime and optional acceleration modules are not included.
+**Volt 0.1.0 — MIT-licensed local inference controller, web chat and OpenAI-compatible text API subset for compatible llama.cpp/ggml runtimes.** Validated on Linux x86-64 with an NVIDIA RTX 2050 4 GB, Intel i5-11260H and a Gemma 4 26B-A4B mixture-of-experts (MoE) IQ4_XS GGUF checkpoint with a matching MTP assistant.
 
-Volt is a local chat UI, configuration API, process supervisor and safety/telemetry controller for a compatible externally supplied Gemma 4 inference runtime. It is not a new independent model graph or a llama.cpp replacement. It never fetches a model or installs dependencies automatically.
+Volt provides a private browser chat, configuration and process management, real prefill/decode telemetry, and conservative context, system memory, VRAM and temperature guards. It is not an independent model graph or a llama.cpp replacement. **External runtime, model weights and optional acceleration modules are not included.** Nothing is downloaded or installed automatically.
 
-## Run with your own trusted local dependencies
+[Русская документация](README.ru.md) · [Verification and benchmarks](docs/verification.md) · [Local HTTP API](docs/api.md) · [Dependency and licensing notes](docs/dependencies-and-publication.md)
+
+## Quick start: run Gemma 4 GGUF with trusted local dependencies
 
 This version was measured and validated on Linux x86-64, Intel i5-11260H (6 physical cores), one NVIDIA RTX 2050 4 GB, CUDA 13-compatible libraries and the selected local Gemma 4 26B-A4B IQ4_XS derivative + matching Q4_0 MTP assistant. It is not yet a general multi-model/multi-GPU application. Other hardware/runtime builds are not claimed supported. The exact Unsloth b13729-mix runtime uses both llama.cpp MIT and Unsloth AGPL-only covered components; see `docs/dependencies-and-publication.md` before distributing or hosting anything.
 
@@ -15,15 +17,26 @@ This version was measured and validated on Linux x86-64, Intel i5-11260H (6 phys
 
 The native backend is started as an owned subprocess, only on loopback with an ephemeral private key for controller→backend requests. Browser/API are loopback-only and no client API key is required; this is intended for a trusted local user, not LAN or internet hosting. Host/Origin/cross-site requests are restricted. External browser fonts/scripts/CDNs and telemetry services are absent. Do not reverse-proxy the API onto a network.
 
-## Profiles and settings
+## Inference profiles, MTP and context settings
 
-- Stable Max (optional local module): best established old approximate mode. Earlier 3 repeated 20-prompt A/B: 67.57→72.08/72.16 emitted decode tok/s; same outputs/finish reasons on 20/20 prompts compared to earlier approximate mode. Some responses previously hit max length; complex exact code/JSON/name tasks may fail. This is **not** a lossless speed claim versus full target, nor a guarantee of 120+ tok/s. Public source alone does not provide this module or that speed.
+- Stable Max (optional local module): previously measured approximate MoE/compact-vocabulary acceleration with MTP. Some responses hit max length; complex exact code/JSON/name tasks may fail. Public source alone does not provide this module or its speed. See the measured results below.
 - Stable Previous and Original: optional exact prior modules, 4K only. Quality / Full target: no approximate native module, slower; still quantized and no guarantee of factual correctness. GPU / Full target: all expert arithmetic on GPU with RAM backing, much slower on 4 GB VRAM.
 - Stable Max 4K/8K/16K verified previously (16K fresh 15,888-token prefill ~479 s); intermediate aligned sizes permitted but not individually tested. 4K default, F16 KV. Other profiles restricted to verified 4K. No fake unsupported settings: reasoning/sampler/draft/threads options are gated; experimental controls remain disabled.
 - 2048 output tokens default, configurable up to 4096 with context reserve (4K max3840). If remaining context is smaller, local chat visibly clamps to available space. Timeout limits absence of data, not a healthy stream's total duration. `length` is shown as incomplete, and Continue preserves the exact stored partial assistant prefix and appends to the same turn; no automatic continuation or context shift.
 - Real native prefill and decode timing, token counts, context occupancy, CPU/GPU temperature, RAM/RSS/VRAM; previous measurement labeled separately. Unknown prefill progress is indeterminate, never a fake percentage. Startup requires CPU ≤72°C sustained 17 seconds and safe RAM/VRAM; stop only owned runtime at ≥89°C, RAM ≥19.8 GB, RSS ≥17 GB, repeated free VRAM <64 MiB or missing critical telemetry. These conservative limits were designed for the measured laptop, not optimized for every computer.
 
 Data lives outside the repository in a private local directory. New Chat archives the existing chat; Stop doesn't erase chats. Keep copies of your config/data when upgrading and stop Volt normally before swapping source folders. To roll back, start the prior source with the same trusted config/data directory. Never bundle those directories in a release.
+
+## Measured decode throughput on RTX 2050 4 GB
+
+| Test | Actual emitted decode | Scope |
+| --- | ---: | --- |
+| Earlier approximate Stable | 67.57 tok/s | 20 varied prompts, reasoning off |
+| Optional Stable Max | 72.08 / 72.16 tok/s | Same 20 prompts, repeated run |
+| Stable Max release-local smoke | 49.83 tok/s | Seven short mixed questions, all stopped naturally |
+| Quality / Full target | 22.31 tok/s | A small HTML click-counter, 287 tokens, completed; HTML structure and static JS syntax checked |
+
+The 20-prompt comparison produced identical text and native finish reasons to the **earlier approximate** Stable on 20/20 prompts; 17/20 finished naturally (their rates were 60.64 → 65.47/66.42 tok/s). It does not establish equivalence to the full target or a guaranteed rate on other hardware. The fast external Stable Max module is **not distributed in this source-only release**. No 120+ tok/s claim. The 16K context result used 15,888 actual input tokens and about 479 seconds of prefill. [Full methodology and limitations](docs/verification.md).
 
 ## Verify / develop
 
